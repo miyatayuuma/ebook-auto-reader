@@ -2,26 +2,28 @@ package io.github.ebookautoreader.lite
 
 internal enum class Due { NONE, READ_END, NO_SPEECH }
 
-/** The only timing inputs are the current playback state and elapsed time. */
-internal class Timing(private val gap:Long, private val wait:Long) {
-    private var since=0L
-    private var end:Long?=null
-    private var active=false
-    fun reset(now:Long, playing:Boolean) { since=now; active=playing; end=null }
-    fun audio(now:Long, playing:Boolean) {
-        if(playing==active)return
-        active=playing
-        end=if(playing)null else now
-    }
-    fun due(now:Long):Due {
-        if(active)return Due.NONE
-        val stopped=end
-        return if(stopped!=null) {
-            if(now-stopped>=gap)Due.READ_END else Due.NONE
-        } else if(now-since>=wait)Due.NO_SPEECH else Due.NONE
-    }
-    fun next(now:Long):Long? {
-        if(active)return null
-        return ((end?.plus(gap)?:since+wait)-now).coerceAtLeast(0)
+/** One page, first observed speech only. Unknown is never silence. */
+internal class Timing(private val noSpeechMs: Long) {
+    private var idleSince: Long? = null
+    private var heard = false
+    private var active = false
+    fun reset() { idleSince = null; heard = false; active = false }
+    fun sample(now: Long, busy: Boolean?, playing: Boolean?): Due {
+        if (busy == null || playing == null) {
+            reset()
+            return Due.NONE
+        }
+        if (playing) heard = true
+        if (busy || playing) {
+            active = true
+            idleSince = null
+            return Due.NONE
+        }
+        // Short silent/failed synthesis requests must not be mistaken for a read page.
+        // Only an observed playback followed by both states idle gets the fast path.
+        if (heard && active) return Due.READ_END
+        active = false
+        val since = idleSince ?: now.also { idleSince = it }
+        return if (now - since >= noSpeechMs) Due.NO_SPEECH else Due.NONE
     }
 }

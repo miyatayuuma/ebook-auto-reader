@@ -9,8 +9,8 @@ android {
         applicationId = "io.github.ebookautoreader.lite"
         minSdk = 34
         targetSdk = 35
-        versionCode = 4
-        versionName = "p2.7-lite-4"
+        versionCode = 5
+        versionName = "p2.7-lite-5"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
