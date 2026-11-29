@@ -1,7 +1,8 @@
-/p1/out/
-/.venv/
-__pycache__/
 /android/.gradle/
+/android/.kotlin/
 /android/**/build/
 /android/local.properties
+*.apk
+*.jks
+*.keystore
 /.codex/
