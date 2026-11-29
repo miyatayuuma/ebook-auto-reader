@@ -6,11 +6,11 @@ android {
     namespace = "io.github.ebookautoreader.talkbackprobe"
     compileSdk = 35
     defaultConfig {
-        applicationId = "io.github.ebookautoreader.talkbackprobe"
+        applicationId = "io.github.ebookautoreader.ttsstateprobe"
         minSdk = 34
         targetSdk = 35
         versionCode = 1
-        versionName = "p2.7a0"
+        versionName = "p2.8a"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
