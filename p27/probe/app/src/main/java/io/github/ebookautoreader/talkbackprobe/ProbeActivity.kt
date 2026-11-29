@@ -46,10 +46,10 @@ class ProbeActivity : Activity() {
         fun button(s: String, action: () -> Unit) {
             layout.addView(Button(this).apply { text = s; setOnClickListener { action() } })
         }
-        label("観測専用。最大10分。ページ送り・録音・本文保存なし。ログは時刻、状態、文字数、合成文一致の有無のみ。")
+        label("観測専用。最大10分。ページ送り・録音・本文保存なし。ログは時刻、TTS処理状態、音声再生状態、発話状態イベントのみ。")
         button("ユーザー補助設定") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-        button("合成文・音声表示の観測を開始") { ProbeSession.arm(ProbeSession.Mode.FIXTURE) }
-        button("DMM音声状態のみ観測を開始") { ProbeSession.arm(ProbeSession.Mode.DMM_AUDIO) }
+        button("合成文の観測を開始") { ProbeSession.arm(ProbeSession.Mode.FIXTURE) }
+        button("DMM・TTS状態の観測を開始") { ProbeSession.arm(ProbeSession.Mode.DMM_AUDIO) }
         button("観測終了") { ProbeSession.stop() }
         ProbeSession.samples.forEach { label(it, true) }
         setContentView(ScrollView(this).apply { addView(layout) })
