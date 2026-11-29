@@ -42,6 +42,14 @@ class TimingTest {
         assertEquals(Due.NONE, t.sample(2499, false, false))
         assertEquals(Due.NO_SPEECH, t.sample(2550, false, false))
     }
+    @Test fun accessibilityEarconAloneDoesNotTriggerImmediateTurn() {
+        val t = Timing(2500)
+        t.sample(0, false, true)
+        assertEquals(Due.NONE, t.sample(50, false, false))
+        assertEquals(Due.NONE, t.sample(200, true, false))
+        t.sample(300, true, true)
+        assertEquals(Due.READ_END, t.sample(400, false, false))
+    }
     @Test fun manualOrAutomaticTurnResetsPriorSpeech() {
         val t = Timing(2500)
         t.sample(0, true, true)

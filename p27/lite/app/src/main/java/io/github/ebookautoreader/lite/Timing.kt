@@ -13,7 +13,8 @@ internal class Timing(private val noSpeechMs: Long) {
             reset()
             return Due.NONE
         }
-        if (playing) heard = true
+        // Audio-only accessibility sounds (earcons) are not evidence of a TTS utterance.
+        if (busy && playing) heard = true
         if (busy || playing) {
             active = true
             idleSince = null
