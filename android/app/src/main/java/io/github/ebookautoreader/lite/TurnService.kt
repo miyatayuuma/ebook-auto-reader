@@ -26,6 +26,7 @@ import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
 class TurnService : AccessibilityService() {
@@ -58,7 +59,7 @@ class TurnService : AccessibilityService() {
     private var gestureId = 0
     private var retryAt = 0L
     private var wake: PowerManager.WakeLock? = null
-    private var lastState: Pair<Boolean?, Boolean?>? = null
+    private var sampling: ScheduledFuture<*>? = null
     private val refresh = Runnable { reconcile() }
     private val renewWake = object : Runnable {
         override fun run() {
@@ -144,8 +145,6 @@ class TurnService : AccessibilityService() {
             addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT)
         }, RECEIVER_NOT_EXPORTED)
         connectTts()
-        worker.scheduleWithFixedDelay({ sample() }, 0, POLL_MS, TimeUnit.MILLISECONDS)
-        log("ready")
         reconcile()
     }
     private fun connectTts() {
@@ -161,10 +160,12 @@ class TurnService : AccessibilityService() {
                 if (!connected || id != engineEpoch) return@post
                 initialized = status == TextToSpeech.SUCCESS
                 resetTiming()
-                log("tts_init status=$status")
-                if (!initialized) h.postDelayed({
-                    if (connected && id == engineEpoch && !initialized) connectTts()
-                }, 2000)
+                if (!initialized) {
+                    log("tts_init_failed status=$status")
+                    h.postDelayed({
+                        if (connected && id == engineEpoch && !initialized) connectTts()
+                    }, 2000)
+                }
                 reconcile()
             }
         }
@@ -184,12 +185,8 @@ class TurnService : AccessibilityService() {
         val at = now()
         h.post {
             if (!observing || !initialized || e != epoch || client !== tts || now() - at > 150) return@post
-            if (result != lastState) {
-                lastState = result
-                log("tts_busy=${result.first} audio_active=${result.second}")
-            }
             val due = timing.sample(at, result.first, result.second)
-            if (due != Due.NONE && at >= retryAt) turn(due)
+            if (due != Due.NONE && at >= retryAt) turn()
         }
     }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -205,7 +202,7 @@ class TurnService : AccessibilityService() {
                 if (!swiping && target != null) { touch = true; pauseSampling() }
             }
             AccessibilityEvent.TYPE_TOUCH_INTERACTION_END -> {
-                if (touch) { touch = false; resetTiming() }
+                touch = false
             }
         }
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED || dmm) {
@@ -215,11 +212,18 @@ class TurnService : AccessibilityService() {
     private fun resetTiming() {
         epoch++
         timing.reset()
-        lastState = null
     }
     private fun pauseSampling() {
+        if (!observing) return
         observing = false
+        sampling?.cancel(false)
+        sampling = null
         resetTiming()
+    }
+    private fun startSampling() {
+        resetTiming()
+        observing = true
+        sampling = worker.scheduleWithFixedDelay({ sample() }, 0, POLL_MS, TimeUnit.MILLISECONDS)
     }
     @Suppress("DEPRECATION")
     private fun reconcile() {
@@ -238,7 +242,6 @@ class TurnService : AccessibilityService() {
             if (swiping) { gestureId++; swiping = false; retryAt = now() + 1000 }
             target = next
             pauseSampling()
-            log("reader_active")
         }
         if (wake == null) {
             val lock = power.newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK, "EbookAutoTurn:reading").apply { setReferenceCounted(false) }
@@ -249,10 +252,7 @@ class TurnService : AccessibilityService() {
             wake = lock
             h.postDelayed(renewWake, 30 * 60 * 1000L)
         }
-        if (!swiping && !touch && !observing) {
-            resetTiming()
-            observing = true
-        }
+        if (!swiping && !touch && !observing) startSampling()
     }
     private fun suspendReading() {
         if (target == null && !observing && !swiping && wake == null) return
@@ -263,9 +263,8 @@ class TurnService : AccessibilityService() {
         h.removeCallbacks(renewWake)
         wake?.let { if (it.isHeld) runCatching { it.release() } }
         wake = null
-        log("reader_inactive")
     }
-    private fun turn(due: Due) {
+    private fun turn() {
         val t = target ?: return
         val e = epoch
         reconcile()
@@ -291,11 +290,9 @@ class TurnService : AccessibilityService() {
             swiping = false
             // Delivery is not a page-change acknowledgement. No page inspection.
             retryAt = if (delivered) 0 else now() + 1000
-            log("gesture_delivered=$delivered")
-            resetTiming()
+            if (!delivered) log("gesture_failed")
             reconcile()
         }
-        log("turn reason=$due duration=$SWIPE_MS")
         val accepted = runCatching {
             dispatchGesture(builder.build(), object : GestureResultCallback() {
                 override fun onCompleted(gestureDescription: GestureDescription?) { finish(true) }

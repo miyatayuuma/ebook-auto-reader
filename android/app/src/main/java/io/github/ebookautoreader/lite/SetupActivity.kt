@@ -15,7 +15,7 @@ class SetupActivity : Activity() {
         val prefs = getSharedPreferences("turn", MODE_PRIVATE)
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 24, 24, 24) }
         box.addView(TextView(this).apply {
-            text = "初回設定のみ。Ebook Auto Turnをユーザー補助で有効にし、DMMの本を開いてTalkBackをONにすると開始、OFFで終了します。旧Reader・ProbeはOFFにしてください。"
+            text = "初回のみEbook Auto Turnをユーザー補助で有効にしてください。DMMブックスの本文画面でTalkBackをONにすると自動ページ送りが始まり、OFFにすると終了します。"
             textSize = 17f
         })
         box.addView(Button(this).apply {

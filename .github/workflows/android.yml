@@ -1,14 +1,15 @@
-name: P2.7 TalkBack Probe
+name: Ebook Auto Turn
 on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
   pull_request:
-    paths:
-      - 'p27/probe/**'
-      - '.github/workflows/p27-talkback-probe.yml'
+    paths: ['android/**', '.github/workflows/android.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  probe:
+  build:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -23,9 +24,12 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
-      - run: gradle -p p27/probe :app:testDebugUnitTest :app:assembleDebug
+      - run: gradle -p android :app:testDebugUnitTest :app:assembleDebug
+      - run: |
+          unzip -Z1 android/app/build/outputs/apk/debug/app-debug.apk > files.txt
+          if grep -Ei '(^lib/|\.onnx$|mlkit|parseq|deim)' files.txt; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
-          name: p27-talkback-probe
-          path: p27/probe/app/build/outputs/apk/debug/app-debug.apk
+          name: ebook-auto-turn
+          path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

@@ -1,16 +1,26 @@
-# Ebook Auto Reader
+# Ebook Auto Reader — Ebook Auto Turn
 
-DMMブックスで購入済みの日本語書籍を、Androidで自然に耳から読めるようにする個人向けプロジェクトです。縦書きのリフロー型書籍を優先し、原文を保全しながら漢字や固有名詞の誤読を減らします。
+AndroidのTalkBackにDMMブックスの自動ページ送りを付加する、軽量な個人向けアプリです。本文の読み上げはTalkBackと端末のTTSエンジンに任せます。OCR、独自の読み上げ、読書位置管理、動作通知はありません。
 
-現在は開発初期です。正式方針は [製品仕様](docs/product-spec.md)、責務と同期方式は [アーキテクチャ](docs/architecture.md) を参照してください。
+## 利用方法
 
-- [ロードマップ](docs/roadmap.md)
-- [技術選定と評価方法](docs/research-plan.md)
-- [実機から得られた知見](docs/validated-findings.md)
+1. [GitHub Actions](https://github.com/miyatayuuma/ebook-auto-reader/actions) の Ebook Auto Turn ビルドからAPKを取得し、Android端末にインストールします。
+2. Androidのユーザー補助設定から Ebook Auto Turn を有効にします（初回のみ）。必要に応じてページ送り方向を設定します。
+3. DMMブックスの本文を開き、TalkBackをONにすると自動ページ送りが始まります。OFFで終了します。
 
-公開リポジトリでは自作の試験素材を使用します。購入済み書籍に対する検証は、本人の端末上で、OS・サービスが許可する操作の範囲で行います。
+音声や速度はTalkBackとシステムTTS側で設定してください。主対象はPixel 9・Android 17・DMMブックス Google Play版です。
 
-- [P1 比較ラボの実行方法](p1/README.md)
-- [P1 選定と測定結果](docs/p1-results.md)
+## ビルド
 
-P2のデバッグAPKとPixelへの導入は [中核読書エンジンの実機手順](p2/README.md) を参照してください。
+JDK 17、Android SDK 35、Gradle 8.11.1:
+
+```sh
+gradle -p android :app:testDebugUnitTest :app:assembleDebug
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+CIはデバッグ署名を使用するため、署名の異なるAPKを更新する場合には再インストールが必要です。
+
+## 仕様
+
+[製品仕様](docs/product-spec.md)。現行製品のソースは `android/` のみです。以前の研究・開発資産はGit履歴に保存されています。購入済み書籍の内容は取得・保存・送信しません。OSとサービスが許す範囲で本人の正規利用を対象とします。
