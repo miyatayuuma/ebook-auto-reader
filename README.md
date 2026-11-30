@@ -5,8 +5,8 @@ AndroidのTalkBackにDMMブックスの自動ページ送りを付加する、�
 ## 利用方法
 
 1. [GitHub Actions](https://github.com/miyatayuuma/ebook-auto-reader/actions) の Ebook Auto Turn ビルドからAPKを取得し、Android端末にインストールします。
-2. Androidのユーザー補助設定から Ebook Auto Turn を有効にします（初回のみ）。必要に応じてページ送り方向を設定します。
-3. DMMブックスの本文を開き、TalkBackをONにすると自動ページ送りが始まります。OFFで終了します。
+2. Androidのユーザー補助設定から Ebook Auto Turn を有効にします（初回のみ）。同じ初回設定画面からサイレントモードへのアクセスを許可します。
+3. DMMブックスの本文を開き、TalkBackをONにすると自動ページ送りが始まります。OFFで終了します。TalkBackのON/OFFに連動して読書用サイレントも切り替わります（Android 15以降、権限許可済みの場合）。
 
 音声や速度はTalkBackとシステムTTS側で設定してください。主対象はPixel 9・Android 17・DMMブックス Google Play版です。
 

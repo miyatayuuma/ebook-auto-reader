@@ -4,29 +4,51 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
+import android.view.View
+import android.view.WindowInsets
 import android.widget.Button
-import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.TextView
 
 class SetupActivity : Activity() {
+    private lateinit var silencePermission: Button
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val prefs = getSharedPreferences("turn", MODE_PRIVATE)
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 24, 24, 24) }
+        window.setDecorFitsSystemWindows(false)
+        val padding = (24 * resources.displayMetrics.density).toInt()
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(padding, padding, padding, padding)
+            setOnApplyWindowInsetsListener { view, insets ->
+                val bars = insets.getInsetsIgnoringVisibility(
+                    WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                view.setPadding(padding + bars.left, padding + bars.top,
+                    padding + bars.right, padding + bars.bottom)
+                insets
+            }
+        }
         box.addView(TextView(this).apply {
-            text = "初回のみEbook Auto Turnをユーザー補助で有効にしてください。DMMブックスの本文画面でTalkBackをONにすると自動ページ送りが始まり、OFFにすると終了します。"
+            text = "初回のみユーザー補助とサイレントモードの利用を許可してください。TalkBackをONにすると読書用サイレントが有効になり、DMMブックスの本文画面では自動ページ送りが始まります。OFFで終了します。"
             textSize = 17f
         })
         box.addView(Button(this).apply {
             text = "ユーザー補助設定"
             setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         })
-        box.addView(CheckBox(this).apply {
-            text = "右向きスワイプ（左→右）が次ページ"
-            isChecked = prefs.getBoolean("swipeRightV2", true)
-            setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("swipeRightV2", checked).apply() }
-        })
+        silencePermission = Button(this).apply {
+            text = "サイレントモードの利用を許可"
+            setOnClickListener { startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
+        }
+        box.addView(silencePermission)
         setContentView(box)
+        box.requestApplyInsets()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        silencePermission.visibility = if (ReadingSilence.supported() && !ReadingSilence.hasAccess(this))
+            View.VISIBLE else View.GONE
+        ReadingSilence.sync(this)
     }
 }
