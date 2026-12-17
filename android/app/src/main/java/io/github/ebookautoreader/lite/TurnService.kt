@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
 import android.app.KeyguardManager
+import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -83,13 +84,20 @@ class TurnService : AccessibilityService() {
         }
     }.getOrNull()
     private val settingsObserver = object : ContentObserver(h) {
-        override fun onChange(selfChange: Boolean) { reconcile() }
+        override fun onChange(selfChange: Boolean) {
+            ReadingSilence.sync(this@TurnService)
+            reconcile()
+        }
     }
     private val engineObserver = object : ContentObserver(h) {
         override fun onChange(selfChange: Boolean) { connectTts() }
     }
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == NotificationManager.ACTION_NOTIFICATION_POLICY_ACCESS_GRANTED_CHANGED) {
+                ReadingSilence.sync(this@TurnService)
+                return
+            }
             if (intent.action == Intent.ACTION_SCREEN_OFF) {
                 touch = false
                 suspendReading()
@@ -140,10 +148,13 @@ class TurnService : AccessibilityService() {
         if (connected) return
         connected = true
         contentResolver.registerContentObserver(Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES), false, settingsObserver)
+        contentResolver.registerContentObserver(Settings.Secure.getUriFor(Settings.Secure.ACCESSIBILITY_ENABLED), false, settingsObserver)
         contentResolver.registerContentObserver(Settings.Secure.getUriFor("tts_default_synth"), false, engineObserver)
         registerReceiver(screen, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT)
+            addAction(NotificationManager.ACTION_NOTIFICATION_POLICY_ACCESS_GRANTED_CHANGED)
         }, RECEIVER_NOT_EXPORTED)
+        ReadingSilence.sync(this)
         connectTts()
         reconcile()
     }
@@ -274,14 +285,13 @@ class TurnService : AccessibilityService() {
         swiping = true
         val id = ++gestureId
         val b = t.bounds
-        val right = getSharedPreferences("turn", MODE_PRIVATE).getBoolean("swipeRightV2", true)
         fun x(f: Float) = b.left + b.width() * f
         fun y(f: Float) = b.top + b.height() * f
         val builder = GestureDescription.Builder().setDisplayId(Display.DEFAULT_DISPLAY)
         for (f in listOf(.43f, .57f)) {
             val path = Path().apply {
-                moveTo(x(if (right) .22f else .78f), y(f))
-                lineTo(x(if (right) .78f else .22f), y(f))
+                moveTo(x(.22f), y(f))
+                lineTo(x(.78f), y(f))
             }
             builder.addStroke(GestureDescription.StrokeDescription(path, 0, SWIPE_MS))
         }
@@ -318,6 +328,7 @@ class TurnService : AccessibilityService() {
         runCatching { contentResolver.unregisterContentObserver(settingsObserver) }
         runCatching { contentResolver.unregisterContentObserver(engineObserver) }
         runCatching { unregisterReceiver(screen) }
+        ReadingSilence.sync(this)
         super.onDestroy()
     }
 }
